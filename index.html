@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자막 믹서</title>
+<style>
+  :root { --bg:#16171a; --panel:#202227; --line:#33363d; --fg:#e9e9ec; --dim:#9a9ca3; --acc:#f2a93b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; }
+  .sub { color: var(--dim); margin: 0 0 20px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=text] { flex:1; min-width:240px; font-size:20px; padding:10px 14px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel); color:var(--fg); }
+  input[type=text]:focus { outline:2px solid var(--acc); border-color:transparent; }
+  input[type=number] { width:90px; font:inherit; padding:4px 8px; border-radius:6px; border:1px solid var(--line);
+    background:var(--panel); color:var(--fg); }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--acc); color:#1a1200; border-color:var(--acc); font-weight:600; }
+  button:hover { filter:brightness(1.12); }
+  button:disabled { opacity:.4; cursor:default; filter:none; }
+  .opts { margin-top:12px; color:var(--dim); font-size:14px; gap:18px; }
+  .opts label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .chunks { margin-top:12px; display:grid; gap:6px; }
+  .chunks .src { color:var(--dim); font-size:13px; min-width:92px; }
+  .chip { padding:4px 10px; font-size:13px; border-radius:999px; }
+  .stage { margin-top:20px; background:#000; border-radius:10px; padding:10px; overflow:auto; min-height:120px;
+    display:flex; align-items:center; justify-content:center; }
+  #out { display:block; height:360px; width:auto; max-width:100%; object-fit:contain; }
+  .msg { margin-top:10px; min-height:22px; font-size:14px; }
+  .warn { color:#ff8a7a; }
+  .ok { color:var(--dim); }
+  .segs { margin-top:6px; gap:6px; }
+  .seg { font-size:13px; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:var(--panel); }
+  button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .chip:active { background:var(--acc); color:#1a1200; border-color:var(--acc); }
+
+  /* ── 모바일: 입력 → 결과 → 뭉치 버튼 순서, 결과는 첫 화면 안에 */
+  @media (max-width: 640px) {
+    main { display:flex; flex-direction:column; padding:12px 12px 40px; }
+    h1 { font-size:18px; margin:0 0 8px; }
+    .sub { display:none; }
+    .inputRow { order:1; flex-wrap:nowrap; gap:6px; position:sticky; top:0; z-index:2;
+      background:var(--bg); padding:6px 0; margin:-6px 0 0; }
+    input[type=text] { min-width:0; font-size:18px; padding:10px 12px; }
+    .inputRow button { padding:10px 12px; flex:none; }
+    .inputRow .long { display:none; }
+    .stage { order:2; margin-top:10px; padding:6px; min-height:90px; }
+    #out { height:auto; width:auto; max-width:100%; max-height:40vh; }
+    .msg { order:3; margin-top:6px; min-height:0; font-size:13px; }
+    .chunks { order:4; margin-top:10px; gap:10px; }
+    .chunks > .row { gap:8px; }
+    .chunks .src { width:100%; min-width:0; margin-bottom:-4px; font-size:12px; }
+    .chip { padding:9px 15px; font-size:16px; }
+    .opts { order:5; margin-top:16px; gap:14px; }
+    .segs { order:6; margin-top:12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>자막 믹서</h1>
+  <p class="sub">글자를 입력하면 자막에서 그 글자가 있는 세로 띠를 잘라 바로 이어붙입니다.</p>
+
+  <div class="row inputRow">
+    <input id="text" type="text" value="호모가능" autocomplete="off" spellcheck="false" placeholder="예: 호모가능">
+    <button id="clear">비우기</button>
+    <button id="save" class="primary"><span class="long">PNG </span>저장</button>
+  </div>
+
+  <div class="row opts">
+    <label><input type="checkbox" id="perChar"> 한 글자씩 자르기</label>
+    <label><input type="checkbox" id="guides"> 자른 경계 표시</label>
+  </div>
+
+  <div class="chunks" id="chunks"></div>
+
+  <div class="stage"><canvas id="out"></canvas></div>
+  <div class="msg" id="msg"></div>
+  <div class="row segs" id="segs"></div>
+
+
+</main>
+
+<script src="sources.js"></script>
+<script>
+// 각 소스: 자막 글자열과, 글자 사이 자르는 x 좌표(원본 픽셀).
+// chars[i] 는 cuts[i] ~ cuts[i+1] 구간. 공백도 한 칸으로 들어있음.
+// textTop/textBottom: 자막 글자의 위/아래 y. 소스끼리 글자 높이를 맞추는 기준.
+const SOURCES = [
+  { key: "homo",   name: "호모사피엔스", chars: "현생 인류인 호모 사피엔스",
+    cuts: [145,184,226,232,270,310,359,359,403,452,458,507,551,596,646], textTop: 360, textBottom: 398 },
+  { key: "animal", name: "동물",         chars: "심지어 동물과도 가능!",
+    cuts: [174,222,269,316,324,372,424,459,498,504,562,604,624], textTop: 355, textBottom: 400 },
+  { key: "female", name: "암컷",         chars: "이건 제대로 된 암컷이다..!",
+    cuts: [44,92,142,150,201,246,298,305,358,365,417,462,507,556,569,584,602], textTop: 407, textBottom: 451 },
+];
+const TEXT_H = 44; // 모든 소스의 자막 글자 높이를 이 값으로 맞춤
+
+for (const s of SOURCES) {
+  s.list = [...s.chars];
+  if (s.cuts.length !== s.list.length + 1) console.error("cuts 개수 오류:", s.name);
+}
+
+const $ = id => document.getElementById(id);
+const canvas = $("out"), ctx = canvas.getContext("2d");
+let seed = 0;
+
+function loadImages() {
+  return Promise.all(SOURCES.map(s => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { s.img = img; res(); };
+    img.onerror = () => rej(new Error(s.name + " 이미지를 못 불러옴"));
+    img.src = window.SOURCE_IMAGES[s.key];
+  })));
+}
+
+// 글자 높이 맞추기: 소스별 배율 k, 그리고 모든 소스가 공통으로 가진 글자 위/아래 여백
+function layout() {
+  for (const s of SOURCES) {
+    s.k = TEXT_H / (s.textBottom - s.textTop);
+  }
+  const above = Math.min(...SOURCES.map(s => s.textTop * s.k));
+  const below = Math.min(...SOURCES.map(s => (s.img.height - s.textBottom) * s.k));
+  return { above, below, H: Math.round(above + TEXT_H + below) };
+}
+
+function rng(n) { const x = Math.sin(seed * 7919 + n * 104729 + 1) * 10000; return x - Math.floor(x); }
+
+// 소스 p 위치부터 입력 글자 q[i..] 와 연속으로 맞는 길이.
+// 소스 안의 공백은 지나갈 수 있음(그 공간은 원래 이어진 그림이라 그대로 보임).
+// 반환: [{n: 입력 글자 수, end: 소스 끝 위치}] — 가능한 모든 길이
+function matchesFrom(s, p, q, i, maxN) {
+  const out = [];
+  let n = 0;
+  while (p < s.list.length && i + n < q.length && n < maxN) {
+    if (s.list[p] === " ") { p++; continue; }
+    if (s.list[p] !== q[i + n]) break;
+    n++; p++;
+    out.push({ n, end: p });
+  }
+  return out;
+}
+
+// 입력(공백 제외)을 최소 개수의 연속 뭉치로 덮는 DP
+function plan(raw, perChar) {
+  const q = [...raw].filter(c => !/\s/.test(c));
+  const N = q.length;
+  // opts[i]: 위치 i 에서 시작할 수 있는 뭉치 후보들
+  const opts = Array.from({ length: N }, () => []);
+  for (let i = 0; i < N; i++) {
+    for (const s of SOURCES) {
+      for (let p = 0; p < s.list.length; p++) {
+        if (s.list[p] !== q[i]) continue;
+        for (const m of matchesFrom(s, p, q, i, perChar ? 1 : Infinity))
+          opts[i].push({ src: s, start: p, end: m.end, n: m.n });
+      }
+    }
+  }
+  // f[i]: i 부터 끝까지 필요한 최소 뭉치 수 (없는 글자는 건너뛰며 +0, 대신 missing 기록)
+  const INF = 1e9, f = new Array(N + 1).fill(INF); f[N] = 0;
+  for (let i = N - 1; i >= 0; i--) {
+    if (!opts[i].length) { f[i] = f[i + 1]; continue; }
+    for (const o of opts[i]) f[i] = Math.min(f[i], 1 + f[i + o.n]);
+  }
+  const segs = [], missing = [];
+  let i = 0, prev = null, t = 0;
+  while (i < N) {
+    if (!opts[i].length) { missing.push(q[i]); i++; continue; }
+    let pool = opts[i].filter(o => 1 + f[i + o.n] === f[i]);
+    const maxN = Math.max(...pool.map(o => o.n));
+    pool = pool.filter(o => o.n === maxN);      // 같은 개수면 앞 뭉치를 길게
+    const other = pool.filter(o => o.src !== prev);
+    if (other.length) pool = other;             // 가능하면 직전과 다른 소스로 섞기
+    const pick = pool[Math.floor(rng(t++) * pool.length)];
+    segs.push(pick); prev = pick.src; i += pick.n;
+  }
+  return { segs, missing };
+}
+
+function compose(segs, L) {
+  const last = segs.length - 1;
+  const pieces = segs.map((sg, idx) => {
+    const s = sg.src;
+    let x0 = s.cuts[sg.start], x1 = s.cuts[sg.end];
+    // 결과의 맨앞 뭉치가 소스 자막의 첫 글자부터면 왼쪽 여백을 통째로,
+    // 맨뒤 뭉치가 소스 자막의 마지막 글자로 끝나면 오른쪽 여백을 통째로 포함
+    if (idx === 0 && sg.start === 0) x0 = 0;
+    if (idx === last && sg.end === s.list.length) x1 = s.img.width;
+    return { sg, x0, x1, bx0: s.cuts[sg.start], bx1: s.cuts[sg.end] };
+  }).filter(p => p.x1 > p.x0);
+
+  const sum = () => pieces.reduce((a, p) => a + (p.x1 - p.x0) * p.sg.src.k, 0);
+  // 가로가 원본 비율(쓰인 소스 중 가장 넓은 가로/세로 × 결과 높이)을 넘으면 양끝 여백부터 깎음.
+  // 글자 구간은 안 건드림
+  if (pieces.length) {
+    const maxW = L.H * Math.max(...pieces.map(p => p.sg.src.img.width / p.sg.src.img.height));
+    let excess = sum() - maxW;
+    if (excess > 0) {
+      const first = pieces[0], lastP = pieces[pieces.length - 1];
+      const roomL = (first.bx0 - first.x0) * first.sg.src.k;
+      const roomR = (lastP.x1 - lastP.bx1) * lastP.sg.src.k;
+      let tL = Math.min(roomL, excess / 2);
+      const tR = Math.min(roomR, excess - tL);
+      tL = Math.min(roomL, excess - tR);       // 오른쪽 여백이 모자라면 왼쪽에서 더
+      first.x0 += tL / first.sg.src.k;
+      lastP.x1 -= tR / lastP.sg.src.k;
+    }
+  }
+  for (const p of pieces) { p.w = p.x1 - p.x0; p.dw = Math.round(p.w * p.sg.src.k); }
+  const W = pieces.reduce((a, p) => a + p.dw, 0);
+  return { pieces, W };
+}
+
+function draw(target, pieces, W, L, scale, guides) {
+  const c = target.getContext("2d");
+  target.width = Math.max(1, Math.round(W * scale));
+  target.height = Math.round(L.H * scale);
+  c.imageSmoothingQuality = "high";
+  let x = 0;
+  for (const p of pieces) {
+    const s = p.sg.src;
+    const sy = s.textTop - L.above / s.k;        // 글자 위 공통 여백만큼 위에서 시작
+    const sh = L.H / s.k;
+    const dx = Math.round(x * scale), dx2 = Math.round((x + p.dw) * scale);
+    c.drawImage(s.img, p.x0, sy, p.w, sh, dx, 0, dx2 - dx, target.height);
+    x += p.dw;
+  }
+  if (guides) {
+    c.strokeStyle = "rgba(255,60,60,.85)"; c.lineWidth = 2; c.setLineDash([6, 6]);
+    x = 0;
+    for (const p of pieces.slice(0, -1)) {
+      x += p.dw; const gx = Math.round(x * scale);
+      c.beginPath(); c.moveTo(gx, 0); c.lineTo(gx, target.height); c.stroke();
+    }
+    c.setLineDash([]);
+  }
+}
+
+let current = null;
+
+function render() {
+  const L = layout();
+  const { segs, missing } = plan($("text").value, $("perChar").checked);
+  const { pieces, W } = compose(segs, L);
+  current = { pieces, W, L };
+  draw(canvas, pieces, W, L, 1, $("guides").checked);
+  canvas.style.display = W ? "block" : "none";
+  $("save").disabled = !W;
+
+  const m = $("msg");
+  if (missing.length) m.innerHTML = `<span class="warn">소스에 없는 글자라 뺐어요: ${[...new Set(missing)].join(" ")}</span>`;
+  else m.innerHTML = W ? `<span class="ok">${W} × ${L.H}px · 뭉치 ${pieces.length}개</span>` : "";
+
+  $("segs").innerHTML = pieces.map(p =>
+    `<span class="seg">${p.sg.src.list.slice(p.sg.start, p.sg.end).join("").replace(/ /g, "␣")} · ${p.sg.src.name}</span>`
+  ).join("");
+}
+
+function init() {
+  // 소스 자막을 띄어쓰기 단위 뭉치로 보여주고, 누르면 입력칸 커서 위치에 끼워 넣음
+  $("chunks").innerHTML = SOURCES.map(s =>
+    `<div class="row" style="gap:6px"><span class="src">${s.name}</span>` +
+    s.chars.split(" ").map(w => `<button class="chip">${w}</button>`).join("") + `</div>`
+  ).join("");
+  $("chunks").addEventListener("click", e => {
+    if (!e.target.matches(".chip")) return;
+    const inp = $("text"), w = e.target.textContent;
+    const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+    inp.value = inp.value.slice(0, a) + w + inp.value.slice(b);
+    inp.setSelectionRange(a + w.length, a + w.length);
+    if (matchMedia("(pointer: fine)").matches) inp.focus();   // 폰에선 키보드가 안 튀어나오게
+    render();
+  });
+  $("text").addEventListener("input", render);
+  for (const id of ["perChar", "guides"]) $(id).addEventListener("change", render);
+  $("clear").onclick = () => {
+    $("text").value = "";
+    if (matchMedia("(pointer: fine)").matches) $("text").focus();
+    render();
+  };
+  $("save").onclick = () => {
+    const name = ($("text").value.trim() || "mix") + ".png";
+    // 경계선 없이 원본 크기로 다시 그려서 저장
+    const c = document.createElement("canvas");
+    draw(c, current.pieces, current.W, current.L, 1, false);
+    c.toBlob(async blob => {
+      // 폰: 공유 시트(사진 저장·메신저 전송)를 우선, 안 되면 다운로드
+      const file = new File([blob], name, { type: "image/png" });
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e.name === "AbortError") return; }
+      }
+      const a = document.createElement("a");
+      a.download = name;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, "image/png");
+  };
+  render();
+}
+
+loadImages().then(init).catch(err => { $("msg").innerHTML = `<span class="warn">${err.message} — build_sources.py 를 실행했는지 확인하세요.</span>`; });
+</script>
+</body>
+</html>
