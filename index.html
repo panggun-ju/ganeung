@@ -3,50 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f6ec">
 <title>자막 믹서</title>
 <style>
-  :root { --bg:#16171a; --panel:#202227; --line:#33363d; --fg:#e9e9ec; --dim:#9a9ca3; --acc:#f2a93b; }
+  /* 폰트·색은 pin-gin-e/links 와 같게: 히피체 (SIL OFL 1.1) · 온글잎 박다현체 */
+  @font-face { font-family: "Hippie"; src: url("https://cdn.jsdelivr.net/gh/Project-Noonnu/2610081905@hippie/hippie/hippie_히피체.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "ParkDaHyun"; src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  :root {
+    --bg:#f3f6ec; --panel:#fbfcf7; --line:#dfe7d4; --fg:#3f5143; --dim:#7d8c7c;
+    --acc:#b9d2b0; --leaf:#7fa77a; --mint:#cfe8dc;
+    --display: "Hippie", "ParkDaHyun", system-ui, sans-serif;
+    --hand: "ParkDaHyun", "Hippie", system-ui, sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, "Malgun Gothic", sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.5 var(--hand); -webkit-font-smoothing:antialiased; }
   main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
+  h1 { font-family: var(--display); font-weight:400; font-size: 34px; line-height:1.15; margin: 0 0 4px; }
   h2 { font-size: 16px; margin: 28px 0 8px; }
   .sub { color: var(--dim); margin: 0 0 20px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  input[type=text] { flex:1; min-width:240px; font-size:20px; padding:10px 14px; border-radius:8px;
-    border:1px solid var(--line); background:var(--panel); color:var(--fg); }
-  input[type=text]:focus { outline:2px solid var(--acc); border-color:transparent; }
+  input[type=text] { flex:1; min-width:240px; font:inherit; font-size:21px; padding:9px 16px; border-radius:999px;
+    border:1.5px solid var(--line); background:var(--panel); color:var(--fg); outline:none; transition:border-color .2s, box-shadow .2s; }
+  input[type=text]::placeholder { color:#a7b3a4; }
+  input[type=text]:focus { border-color:var(--acc); box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 35%, transparent); }
   input[type=number] { width:90px; font:inherit; padding:4px 8px; border-radius:6px; border:1px solid var(--line);
     background:var(--panel); color:var(--fg); }
-  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--line);
-    background:var(--panel); color:var(--fg); cursor:pointer; }
-  button.primary { background:var(--acc); color:#1a1200; border-color:var(--acc); font-weight:600; }
-  button:hover { filter:brightness(1.12); }
+  button { font:inherit; padding:9px 18px; border-radius:999px; border:1.5px solid var(--line);
+    background:var(--panel); color:var(--fg); cursor:pointer; transition:background .2s, border-color .2s; }
+  button.primary { background:var(--acc); color:var(--fg); border-color:var(--acc); }
+  button:hover { background:var(--mint); border-color:var(--mint); }
+  button.primary:hover { background:#a9c79f; border-color:#a9c79f; }
   button:disabled { opacity:.4; cursor:default; filter:none; }
   .opts { margin-top:12px; color:var(--dim); font-size:14px; gap:18px; }
   .opts label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .opts input { accent-color: var(--leaf); }
   .chunks { margin-top:12px; display:grid; gap:6px; }
-  .chunks .src { color:var(--dim); font-size:13px; min-width:92px; }
-  .chip { padding:4px 10px; font-size:13px; border-radius:999px; }
-  .stage { margin-top:20px; background:#000; border-radius:10px; padding:10px; overflow:auto; min-height:120px;
+  .chunks .src { color:var(--leaf); font-size:15px; min-width:92px; }
+  .chip { padding:4px 13px; font-size:17px; border-radius:999px; }
+  .stage { margin-top:20px; background:var(--panel); border:1.5px solid var(--line); border-radius:22px; padding:10px; overflow:auto; min-height:120px;
     display:flex; align-items:center; justify-content:center; }
-  #out { display:block; height:360px; width:auto; max-width:100%; object-fit:contain; }
+  #out { display:block; border-radius:12px; height:360px; width:auto; max-width:100%; object-fit:contain; }
   .msg { margin-top:10px; min-height:22px; font-size:14px; }
-  .warn { color:#ff8a7a; }
+  .warn { color:#c0675b; }
   .ok { color:var(--dim); }
   .segs { margin-top:6px; gap:6px; }
-  .seg { font-size:13px; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:var(--panel); }
+  .seg { font-size:15px; color:var(--leaf); padding:0 10px; border-radius:999px; background:color-mix(in srgb, var(--mint) 60%, transparent); }
   button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  .chip:active { background:var(--acc); color:#1a1200; border-color:var(--acc); }
+  .chip:active { background:var(--acc); border-color:var(--acc); }
 
   /* ── 모바일: 입력 → 결과 → 뭉치 버튼 순서, 결과는 첫 화면 안에 */
   @media (max-width: 640px) {
     main { display:flex; flex-direction:column; padding:12px 12px 40px; }
-    h1 { font-size:18px; margin:0 0 8px; }
-    .sub { display:none; }
+    h1 { font-size:28px; margin:0 0 2px; }
+    .sub { font-size:16px; margin:0 0 8px; line-height:1.4; }
     .inputRow { order:1; flex-wrap:nowrap; gap:6px; position:sticky; top:0; z-index:2;
       background:var(--bg); padding:6px 0; margin:-6px 0 0; }
-    input[type=text] { min-width:0; font-size:18px; padding:10px 12px; }
+    input[type=text] { min-width:0; font-size:19px; padding:9px 14px; }
     .inputRow button { padding:10px 12px; flex:none; }
     .inputRow .long { display:none; }
     .stage { order:2; margin-top:10px; padding:6px; min-height:90px; }
@@ -54,8 +66,8 @@
     .msg { order:3; margin-top:6px; min-height:0; font-size:13px; }
     .chunks { order:4; margin-top:10px; gap:10px; }
     .chunks > .row { gap:8px; }
-    .chunks .src { width:100%; min-width:0; margin-bottom:-4px; font-size:12px; }
-    .chip { padding:9px 15px; font-size:16px; }
+    .chunks .src { width:100%; min-width:0; margin-bottom:-4px; font-size:15px; }
+    .chip { padding:7px 16px; font-size:19px; }
     .opts { order:5; margin-top:16px; gap:14px; }
     .segs { order:6; margin-top:12px; }
   }
@@ -64,7 +76,7 @@
 <body>
 <main>
   <h1>자막 믹서</h1>
-  <p class="sub">글자를 입력하면 자막에서 그 글자가 있는 세로 띠를 잘라 바로 이어붙입니다.</p>
+  <p class="sub">아래 단어 버튼을 눌러도 되고, 원하는 문장을 직접 입력해도 됩니다.<br>자막에서 그 글자들을 찾아 잘라 붙여 드려요.</p>
 
   <div class="row inputRow">
     <input id="text" type="text" value="가능! 가능! 가능! 제대로 가능..!" autocomplete="off" spellcheck="false" placeholder="예: 호모 사피엔스도 가능!">
