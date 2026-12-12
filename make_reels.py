@@ -158,7 +158,7 @@ def frame(text, pressed, caret_on):
     if text:
         d.text((tx, ty), text, font=font, fill=FG, anchor="lm")
     else:
-        d.text((tx, ty), "예: 호모가능", font=font, fill=(110, 112, 118), anchor="lm")
+        d.text((tx, ty), "예: 호모 사피엔스도 가능!", font=font, fill=(110, 112, 118), anchor="lm")
     if caret_on:
         cx = tx + font.getlength(text) + 4
         d.rectangle((cx, ty - size * 0.55, cx + 4, ty + size * 0.55), fill=FG)
