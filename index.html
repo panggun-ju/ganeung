@@ -3,71 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f3f6ec">
+<meta name="theme-color" content="#07040f">
 <title>자막 믹서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
 <style>
-  /* 폰트·색은 pin-gin-e/links 와 같게: 히피체 (SIL OFL 1.1) · 온글잎 박다현체 */
-  @font-face { font-family: "Hippie"; src: url("https://cdn.jsdelivr.net/gh/Project-Noonnu/2610081905@hippie/hippie/hippie_히피체.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-  @font-face { font-family: "ParkDaHyun"; src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  /* 네온 · 픽셀 · 사이버펑크 — 갈무리 픽셀 폰트 (SIL OFL 1.1) */
   :root {
-    --bg:#f3f6ec; --panel:#fbfcf7; --line:#dfe7d4; --fg:#3f5143; --dim:#7d8c7c;
-    --acc:#b9d2b0; --leaf:#7fa77a; --mint:#cfe8dc;
-    --display: "Hippie", "ParkDaHyun", system-ui, sans-serif;
-    --hand: "ParkDaHyun", "Hippie", system-ui, sans-serif;
+    --bg:#07040f; --panel:#0e0a1f; --line:#2a1f4d; --fg:#e8e4ff; --dim:#8a83b8;
+    --pink:#ff2bd6; --cyan:#00f0ff; --lime:#c6ff3d; --warn:#ff5a6e;
+    --display: "Galmuri14", "Galmuri11", monospace;
+    --pixel: "Galmuri11", "Galmuri9", monospace;
+    --glow-p: 0 0 6px var(--pink), 0 0 18px color-mix(in srgb, var(--pink) 55%, transparent);
+    --glow-c: 0 0 6px var(--cyan), 0 0 18px color-mix(in srgb, var(--cyan) 55%, transparent);
   }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.5 var(--hand); -webkit-font-smoothing:antialiased; }
-  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
-  h1 { font-family: var(--display); font-weight:400; font-size: 34px; line-height:1.15; margin: 0 0 4px; }
-  h2 { font-size: 16px; margin: 28px 0 8px; }
-  .sub { color: var(--dim); margin: 0 0 20px; }
+  html { background:var(--bg); }
+  body { margin:0; min-height:100dvh; color:var(--fg); font:16px/1.6 var(--pixel); -webkit-font-smoothing:none;
+    background:
+      linear-gradient(transparent 0 calc(100% - 1px), color-mix(in srgb, var(--pink) 14%, transparent) 0) 0 0 / 100% 32px,
+      linear-gradient(90deg, transparent 0 calc(100% - 1px), color-mix(in srgb, var(--cyan) 10%, transparent) 0) 0 0 / 32px 100%,
+      radial-gradient(120% 70% at 50% 0%, #1c0b3a 0%, var(--bg) 70%);
+    background-attachment: fixed; }
+  /* CRT 주사선 */
+  body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:50;
+    background: repeating-linear-gradient(transparent 0 2px, rgba(0,0,0,.22) 2px 3px); mix-blend-mode:multiply; }
+  ::selection { background:var(--pink); color:var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 30px 20px 60px; }
+  h1 { font-family: var(--display); font-weight:700; font-size: 34px; line-height:1.15; margin: 0 0 8px;
+    color:#fff; letter-spacing:1px; text-shadow: 2px 0 var(--pink), -2px 0 var(--cyan), var(--glow-p); }
+  h1::before { content:"> "; color:var(--lime); text-shadow:0 0 8px var(--lime); }
+  h1::after { content:"_"; color:var(--cyan); animation: blink 1s steps(1) infinite; text-shadow:var(--glow-c); }
+  @keyframes blink { 50% { opacity:0; } }
+  .sub { color: var(--dim); margin: 0 0 20px; font-size:14px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  input[type=text] { flex:1; min-width:240px; font:inherit; font-size:21px; padding:9px 16px; border-radius:999px;
-    border:1.5px solid var(--line); background:var(--panel); color:var(--fg); outline:none; transition:border-color .2s, box-shadow .2s; }
-  input[type=text]::placeholder { color:#a7b3a4; }
-  input[type=text]:focus { border-color:var(--acc); box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 35%, transparent); }
-  input[type=number] { width:90px; font:inherit; padding:4px 8px; border-radius:6px; border:1px solid var(--line);
-    background:var(--panel); color:var(--fg); }
-  button { font:inherit; padding:9px 18px; border-radius:999px; border:1.5px solid var(--line);
-    background:var(--panel); color:var(--fg); cursor:pointer; transition:background .2s, border-color .2s; }
-  button.primary { background:var(--acc); color:var(--fg); border-color:var(--acc); }
-  button:hover { background:var(--mint); border-color:var(--mint); }
-  button.primary:hover { background:#a9c79f; border-color:#a9c79f; }
-  button:disabled { opacity:.4; cursor:default; filter:none; }
-  .opts { margin-top:12px; color:var(--dim); font-size:14px; gap:18px; }
+  input[type=text] { flex:1; min-width:240px; font:inherit; font-size:19px; padding:10px 14px; border-radius:0;
+    border:2px solid var(--cyan); background:color-mix(in srgb, var(--panel) 85%, transparent); color:#fff; outline:none;
+    caret-color:var(--pink); box-shadow: inset 0 0 12px color-mix(in srgb, var(--cyan) 25%, transparent), 0 0 10px color-mix(in srgb, var(--cyan) 35%, transparent);
+    transition:box-shadow .15s, border-color .15s; }
+  input[type=text]::placeholder { color:#5a5388; }
+  input[type=text]:focus { border-color:var(--pink); box-shadow: inset 0 0 14px color-mix(in srgb, var(--pink) 30%, transparent), var(--glow-p); }
+  button { font:inherit; padding:9px 16px; border-radius:0; border:2px solid var(--line);
+    background:var(--panel); color:var(--fg); cursor:pointer; transition:background .12s, border-color .12s, color .12s, box-shadow .12s;
+    box-shadow: 3px 3px 0 #000; }
+  button.primary { background:var(--pink); color:#160018; border-color:var(--pink); font-weight:700; box-shadow: 3px 3px 0 #000, var(--glow-p); }
+  button:hover { border-color:var(--cyan); color:var(--cyan); box-shadow: 3px 3px 0 #000, var(--glow-c); }
+  button.primary:hover { background:#ff63e2; border-color:#ff63e2; color:#160018; box-shadow: 3px 3px 0 #000, var(--glow-p); }
+  button:active { transform:translate(2px,2px); box-shadow: 1px 1px 0 #000; }
+  button:disabled { opacity:.35; cursor:default; box-shadow:none; transform:none; }
+  .opts { margin-top:14px; color:var(--dim); font-size:13px; gap:18px; }
   .opts label { display:flex; gap:6px; align-items:center; cursor:pointer; }
-  .opts input { accent-color: var(--leaf); }
-  .chunks { margin-top:12px; display:grid; gap:6px; }
-  .chunks .src { color:var(--leaf); font-size:15px; min-width:92px; }
-  .chip { padding:4px 13px; font-size:17px; border-radius:999px; }
-  .stage { margin-top:20px; background:var(--panel); border:1.5px solid var(--line); border-radius:22px; padding:10px; overflow:auto; min-height:120px;
-    display:flex; align-items:center; justify-content:center; }
-  #out { display:block; border-radius:12px; height:360px; width:auto; max-width:100%; object-fit:contain; }
-  .msg { margin-top:10px; min-height:22px; font-size:14px; }
-  .warn { color:#c0675b; }
+  .opts input { accent-color: var(--pink); }
+  .chunks { margin-top:14px; display:grid; gap:8px; }
+  .chunks .src { color:var(--lime); font-size:13px; min-width:110px; text-shadow:0 0 6px color-mix(in srgb, var(--lime) 60%, transparent); }
+  .chunks .src::before { content:"// "; opacity:.6; }
+  .chip { padding:4px 12px; font-size:16px; border-color:color-mix(in srgb, var(--cyan) 45%, var(--line)); }
+  .stage { position:relative; z-index:51; margin-top:22px; background:#000; border:2px solid var(--pink); border-radius:0; padding:10px; overflow:auto; min-height:120px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: var(--glow-p), inset 0 0 30px color-mix(in srgb, var(--pink) 18%, transparent); }
+  #out { display:block; border-radius:0; height:360px; width:auto; max-width:100%; object-fit:contain; image-rendering:auto; }
+  .msg { margin-top:12px; min-height:22px; font-size:13px; }
+  .warn { color:var(--warn); text-shadow:0 0 6px color-mix(in srgb, var(--warn) 60%, transparent); }
   .ok { color:var(--dim); }
   .segs { margin-top:6px; gap:6px; }
-  .seg { font-size:15px; color:var(--leaf); padding:0 10px; border-radius:999px; background:color-mix(in srgb, var(--mint) 60%, transparent); }
+  .seg { font-size:13px; color:var(--cyan); padding:0 8px; border:1px solid color-mix(in srgb, var(--cyan) 50%, transparent);
+    background:color-mix(in srgb, var(--cyan) 8%, transparent); }
   button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  .chip:active { background:var(--acc); border-color:var(--acc); }
+  .chip:active { background:var(--cyan); color:var(--bg); border-color:var(--cyan); }
+  @media (prefers-reduced-motion: reduce) { h1::after { animation:none; } }
 
   /* ── 모바일: 입력 → 결과 → 뭉치 버튼 순서, 결과는 첫 화면 안에 */
   @media (max-width: 640px) {
-    main { display:flex; flex-direction:column; padding:12px 12px 40px; }
-    h1 { font-size:28px; margin:0 0 2px; }
-    .sub { font-size:16px; margin:0 0 8px; line-height:1.4; }
-    .inputRow { order:1; flex-wrap:nowrap; gap:6px; position:sticky; top:0; z-index:2;
-      background:var(--bg); padding:6px 0; margin:-6px 0 0; }
-    input[type=text] { min-width:0; font-size:19px; padding:9px 14px; }
-    .inputRow button { padding:10px 12px; flex:none; }
+    main { display:flex; flex-direction:column; padding:14px 12px 40px; }
+    h1 { font-size:26px; margin:0 0 4px; }
+    .sub { font-size:13px; margin:0 0 10px; line-height:1.5; }
+    .inputRow { order:1; flex-wrap:nowrap; gap:6px; position:sticky; top:0; z-index:52;
+      background:var(--bg); padding:8px 0; margin:-8px 0 0; }
+    input[type=text] { min-width:0; font-size:17px; padding:9px 10px; }
+    .inputRow button { padding:10px 10px; flex:none; }
     .inputRow .long { display:none; }
-    .stage { order:2; margin-top:10px; padding:6px; min-height:90px; }
+    .stage { order:2; margin-top:16px; padding:6px; min-height:90px; }
     #out { height:auto; width:auto; max-width:100%; max-height:40vh; }
-    .msg { order:3; margin-top:6px; min-height:0; font-size:13px; }
+    .msg { order:3; margin-top:6px; min-height:0; font-size:12px; }
     .chunks { order:4; margin-top:10px; gap:10px; }
     .chunks > .row { gap:8px; }
-    .chunks .src { width:100%; min-width:0; margin-bottom:-4px; font-size:15px; }
-    .chip { padding:7px 16px; font-size:19px; }
+    .chunks .src { width:100%; min-width:0; margin-bottom:-4px; font-size:12px; }
+    .chip { padding:7px 13px; font-size:17px; }
     .opts { order:5; margin-top:16px; gap:14px; }
     .segs { order:6; margin-top:12px; }
   }
@@ -243,7 +263,7 @@ function draw(target, pieces, W, L, scale, guides) {
     x += p.dw;
   }
   if (guides) {
-    c.strokeStyle = "rgba(255,60,60,.85)"; c.lineWidth = 2; c.setLineDash([6, 6]);
+    c.strokeStyle = "rgba(0,240,255,.9)"; c.lineWidth = 2; c.setLineDash([6, 6]);
     x = 0;
     for (const p of pieces.slice(0, -1)) {
       x += p.dw; const gx = Math.round(x * scale);
